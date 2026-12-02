@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "gather": {
-      "serverUrl": "https://gather.shortcut.is/api/mcp"
+      "serverUrl": "https://gatherplan.app/api/mcp"
     }
   }
 }

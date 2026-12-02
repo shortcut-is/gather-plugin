@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in `shortcut-is/gather-plugin` or the Gather Remote MCP server (`https://gather.shortcut.is/api/mcp`), please report it responsibly before public disclosure.
+If you discover a security vulnerability in `shortcut-is/gather-plugin` or the Gather Remote MCP server (`https://gatherplan.app/api/mcp`), please report it responsibly before public disclosure.
 
 **Email:** security@shortcut.is (or hola@shortcut.is)
 
@@ -19,7 +19,7 @@ We aim to acknowledge reports within **2 business days** and deliver a fix or mi
 This policy covers:
 
 - The `shortcut-is/gather-plugin` repository (manifests, skills, rules, and installation docs)
-- Gather's Remote MCP & OAuth 2.1 endpoints under `https://gather.shortcut.is/api/mcp`, `https://gather.shortcut.is/.well-known/*`, `https://gather.shortcut.is/api/oauth/*`, and `https://gather.shortcut.is/oauth/authorize`
+- Gather's Remote MCP & OAuth 2.1 endpoints under `https://gatherplan.app/api/mcp`, `https://gatherplan.app/.well-known/*`, `https://gatherplan.app/api/oauth/*`, and `https://gatherplan.app/oauth/authorize`
 
 ## Privacy & Data Boundary
 

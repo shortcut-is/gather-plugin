@@ -1,15 +1,15 @@
 {
   "name": "gather",
   "displayName": "Gather",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Studio resource planning and capacity scheduling with Gather remote MCP (OAuth 2.1 + PKCE).",
-  "homepage": "https://gather.shortcut.is",
+  "homepage": "https://gatherplan.app",
   "repository": "https://github.com/shortcut-is/gather-plugin",
   "license": "MIT",
   "logo": "assets/logo.svg",
   "mcpServers": {
     "gather": {
-      "url": "https://gather.shortcut.is/api/mcp"
+      "url": "https://gatherplan.app/api/mcp"
     }
   },
   "skills": [
