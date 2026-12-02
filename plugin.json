@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "gather",
   "displayName": "Gather",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Studio resource planning and capacity scheduling with Gather. Query weekly utilization, find available bench capacity, book or pause projects, log time off and holidays, and manage pipeline leads.",
   "logo": "assets/logo.svg",
   "mcpServers": "./mcp_config.json",
@@ -16,7 +16,7 @@
     "email": "hola@shortcut.is",
     "url": "https://shortcut.is"
   },
-  "homepage": "https://gather.shortcut.is",
+  "homepage": "https://gatherplan.app",
   "repository": "https://github.com/shortcut-is/gather-plugin",
   "license": "MIT",
   "keywords": [

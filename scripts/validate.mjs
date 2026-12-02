@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const EXPECTED_VERSION = "1.4.0";
+const EXPECTED_VERSION = "1.4.1";
 
 const errors = [];
 
@@ -101,21 +101,25 @@ if (claudeMarketplace?.plugins?.[0]?.source) {
 
 // 4. Endpoint consistency
 assert(
-  agyMcp?.mcpServers?.gather?.serverUrl === "https://gather.shortcut.is/api/mcp",
+  agyMcp?.mcpServers?.gather?.serverUrl === "https://gatherplan.app/api/mcp",
   "mcp_config.json: unexpected serverUrl",
 );
 assert(
-  rootMcp?.mcpServers?.gather?.url === "https://gather.shortcut.is/api/mcp",
+  rootMcp?.mcpServers?.gather?.url === "https://gatherplan.app/api/mcp",
   ".mcp.json: unexpected url",
 );
 assert(
-  claudeMcp?.mcpServers?.gather?.url === "https://gather.shortcut.is/api/mcp",
+  claudeMcp?.mcpServers?.gather?.url === "https://gatherplan.app/api/mcp",
   ".claude-plugin/.mcp.json: unexpected url",
 );
 assert(
-  geminiExt?.mcpServers?.gather?.httpUrl === "https://gather.shortcut.is/api/mcp" &&
+  geminiExt?.mcpServers?.gather?.httpUrl === "https://gatherplan.app/api/mcp" &&
     geminiExt?.mcpServers?.gather?.oauth?.enabled === true,
   "gemini-extension.json: missing OAuth HTTP MCP server URL",
+);
+assert(
+  codexCompat?.mcpServers?.gather?.url === "https://gatherplan.app/api/mcp",
+  "codex/plugin.json: unexpected url",
 );
 
 // 5. Logo SVG check (128x128 viewBox, no white background rect)

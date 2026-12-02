@@ -1,7 +1,7 @@
 {
   "name": "gather",
   "displayName": "Gather",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Gather studio resource planning, team capacity forecasting, project scheduling, and weekly studio hygiene via remote OAuth 2.1 MCP.",
   "icon": "./assets/logo.svg",
   "author": {
@@ -9,7 +9,7 @@
     "email": "hola@shortcut.is",
     "url": "https://shortcut.is"
   },
-  "homepage": "https://gather.shortcut.is",
+  "homepage": "https://gatherplan.app",
   "repository": "https://github.com/shortcut-is/gather-plugin",
   "license": "MIT",
   "keywords": [
