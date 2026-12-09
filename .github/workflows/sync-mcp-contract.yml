@@ -53,4 +53,4 @@ jobs:
 
             - Updated managed sections in `README.md`
             - Synced plugin manifest versions and endpoints
-            - Validated all 9 manifests via `node scripts/validate.mjs`
+            - Validated all 8 manifests via `node scripts/validate.mjs`

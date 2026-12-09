@@ -173,7 +173,7 @@ async function main() {
 
   writeIfChanged("README.md", readme, changedFiles);
 
-  // 2. Update versions and endpoint URLs across all 9 plugin manifests
+  // 2. Update versions and endpoint URLs across all 8 plugin manifests
   updateJsonFile("plugin.json", (d) => {
     d.version = version;
   }, changedFiles);
@@ -184,11 +184,6 @@ async function main() {
 
   updateJsonFile(".mcp.json", (d) => {
     if (d.mcpServers?.gather) d.mcpServers.gather.url = endpoint;
-  }, changedFiles);
-
-  updateJsonFile("gemini-extension.json", (d) => {
-    d.version = version;
-    if (d.mcpServers?.gather) d.mcpServers.gather.httpUrl = endpoint;
   }, changedFiles);
 
   updateJsonFile(".claude-plugin/plugin.json", (d) => {
