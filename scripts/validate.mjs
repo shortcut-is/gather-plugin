@@ -47,7 +47,6 @@ function checkRelativeTarget(sourceFile, targetPath, expectDir = false) {
 const agyManifest = readJson("plugin.json");
 const agyMcp = readJson("mcp_config.json");
 const rootMcp = readJson(".mcp.json");
-const geminiExt = readJson("gemini-extension.json");
 const claudeManifest = readJson(".claude-plugin/plugin.json");
 const claudeMcp = readJson(".claude-plugin/.mcp.json");
 const claudeMarketplace = readJson(".claude-plugin/marketplace.json");
@@ -57,7 +56,6 @@ const codexCompat = readJson("codex/plugin.json");
 // 2. Version parity across manifests
 for (const [file, obj] of [
   ["plugin.json", agyManifest],
-  ["gemini-extension.json", geminiExt],
   [".claude-plugin/plugin.json", claudeManifest],
   [".codex-plugin/plugin.json", codexOfficial],
   ["codex/plugin.json", codexCompat],
@@ -113,11 +111,6 @@ assert(
   ".claude-plugin/.mcp.json: unexpected url",
 );
 assert(
-  geminiExt?.mcpServers?.gather?.httpUrl === "https://gatherplan.app/api/mcp" &&
-    geminiExt?.mcpServers?.gather?.oauth?.enabled === true,
-  "gemini-extension.json: missing OAuth HTTP MCP server URL",
-);
-assert(
   codexCompat?.mcpServers?.gather?.url === "https://gatherplan.app/api/mcp",
   "codex/plugin.json: unexpected url",
 );
@@ -157,4 +150,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("All 9 manifests, relative assets/paths, SVG dimensions, SECURITY.md, and SKILL.md frontmatters validated (v" + EXPECTED_VERSION + ").");
+console.log("All 8 manifests, relative assets/paths, SVG dimensions, SECURITY.md, and SKILL.md frontmatters validated (v" + EXPECTED_VERSION + ").");
