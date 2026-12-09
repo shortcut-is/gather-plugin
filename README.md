@@ -1,6 +1,6 @@
 # Gather MCP Plugin (`shortcut-is/gather-plugin`)
 
-Cross-platform plugin bundle connecting **Antigravity (AGY)**, **Claude Code**, **OpenAI Codex**, **Gemini CLI**, and **Cursor** to Gather's hosted Streamable HTTP MCP server (`https://gatherplan.app/api/mcp`) with zero-secret **OAuth 2.1 + PKCE**.
+Cross-platform plugin bundle connecting **Antigravity (AGY)**, **Claude Code**, **OpenAI Codex**, and **Cursor** to Gather's hosted Streamable HTTP MCP server (`https://gatherplan.app/api/mcp`) with zero-secret **OAuth 2.1 + PKCE**.
 
 ## Features
 
@@ -26,15 +26,6 @@ claude mcp add --transport http gather https://gatherplan.app/api/mcp
 
 ### Antigravity (AGY)
 Install from the Antigravity Plugins UI or symlink/install this repository (`plugin.json` + `mcp_config.json`).
-
-### Gemini CLI (Extension or MCP)
-```bash
-gemini extensions install https://github.com/shortcut-is/gather-plugin
-```
-Or register the HTTP server directly:
-```bash
-gemini mcp add --transport http gather https://gatherplan.app/api/mcp
-```
 
 ### OpenAI Codex
 ```bash
