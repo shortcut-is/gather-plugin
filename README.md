@@ -4,7 +4,9 @@ Cross-platform plugin bundle connecting **Antigravity (AGY)**, **Claude Code**, 
 
 ## Features
 
-- **31 Studio Planning Tools (`v1.4.1`)**: Workspace summary, weekly schedule & utilization, capacity search, projects & phases, real pause/resume timeline shifting, allocations & placeholder roles, time off, custom studio holidays, and sales pipeline leads.
+<!-- BEGIN:CONTRACT_FEATURES -->
+- **32 Studio Planning Tools (`v1.4.1`)**: Workspace summary, weekly schedule & utilization, capacity search, projects & phases, real pause/resume timeline shifting, allocations & placeholder roles, time off, custom studio holidays, and sales pipeline leads.
+<!-- END:CONTRACT_FEATURES -->
 - **Native MCP Prompts**: `weekly-hygiene`, `capacity-check`, and `staff-project`.
 - **Interactive SEP-1865 MCP App (`ui://gather/schedule-preview.html`)**: Renders inline studio utilization cards and weekly schedule heatmaps in supporting hosts.
 - **On-Demand Skills & Self-Describing MCP Guardrails**: `gather-resourcing` and `gather-weekly-hygiene` (operational guardrails live in MCP `instructions`, typed tool schemas, and skills rather than always-on global rules).
@@ -57,8 +59,10 @@ node scripts/validate.mjs
 
 ## OAuth 2.1 vs API Keys
 
-- **Interactive AI Clients (Recommended)**: Use **OAuth 2.1**. Connect with only `https://gatherplan.app/api/mcp`; Gather automatically advertises RFC 9728 / RFC 8414 discovery metadata, registers your client via RFC 7591, opens `/oauth/authorize` for studio & scope approval, and attributes every action to your Gather member account. Manage or revoke connected apps anytime in **Settings -> Workspace -> Integrations -> Connected AI apps**.
-- **Headless Automation / CI**: Workspace Admins on Studio Pro can still create scoped `gth_live_…` Workspace API keys under **Settings -> Workspace -> Integrations -> Workspace API keys** (`read`, `projects:write`, `schedule:write`, `leads:write`).
+<!-- BEGIN:CONTRACT_AUTH -->
+- **Interactive AI Clients (Recommended)**: Use **OAuth 2.1**. Connect with only `https://gatherplan.app/api/mcp`; Gather automatically advertises RFC 9728 / RFC 8414 discovery metadata, registers your client via RFC 7591, opens `/oauth/authorize` for studio & scope approval, and attributes every action to your Gather member account. Manage or revoke connected apps anytime in **Settings -> Workspace -> API & Agents -> Connected apps**.
+- **Headless Automation / CI**: Workspace Admins on **Studio and Scale** plans can still create scoped `gth_live_…` Workspace API keys under **Settings -> Workspace -> API & Agents -> API keys** (`read`, `schedule:write`, `projects:write`, `leads:write`).
+<!-- END:CONTRACT_AUTH -->
 
 ## Security & Data Boundary
 

@@ -1,0 +1,56 @@
+name: Sync MCP Contract
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+    inputs:
+      contract_url:
+        description: "MCP contract JSON endpoint URL"
+        required: false
+        default: "https://gatherplan.app/api/mcp/contract"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-mcp-contract
+  cancel-in-progress: true
+
+jobs:
+  sync-contract:
+    name: Sync MCP Contract & Validate Manifests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Sync live MCP contract metadata
+        env:
+          GATHER_MCP_CONTRACT_URL: ${{ inputs.contract_url || 'https://gatherplan.app/api/mcp/contract' }}
+        run: node scripts/sync-contract.mjs
+
+      - name: Validate plugin manifests
+        run: node scripts/validate.mjs
+
+      - name: Open sync pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore: sync MCP contract metadata"
+          branch: chore/sync-mcp-contract
+          delete-branch: true
+          title: "chore: sync MCP contract metadata"
+          body: |
+            Automated sync from `${{ inputs.contract_url || 'https://gatherplan.app/api/mcp/contract' }}`.
+
+            - Updated managed sections in `README.md`
+            - Synced plugin manifest versions and endpoints
+            - Validated all 8 manifests via `node scripts/validate.mjs`
