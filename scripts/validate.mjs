@@ -48,7 +48,6 @@ const agyManifest = readJson("plugin.json");
 const agyMcp = readJson("mcp_config.json");
 const rootMcp = readJson(".mcp.json");
 const claudeManifest = readJson(".claude-plugin/plugin.json");
-const claudeMcp = readJson(".claude-plugin/.mcp.json");
 const claudeMarketplace = readJson(".claude-plugin/marketplace.json");
 const codexOfficial = readJson(".codex-plugin/plugin.json");
 const codexCompat = readJson("codex/plugin.json");
@@ -107,10 +106,6 @@ assert(
   ".mcp.json: unexpected url",
 );
 assert(
-  claudeMcp?.mcpServers?.gather?.url === "https://gatherplan.app/api/mcp",
-  ".claude-plugin/.mcp.json: unexpected url",
-);
-assert(
   codexCompat?.mcpServers?.gather?.url === "https://gatherplan.app/api/mcp",
   "codex/plugin.json: unexpected url",
 );
@@ -150,4 +145,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("All 8 manifests, relative assets/paths, SVG dimensions, SECURITY.md, and SKILL.md frontmatters validated (v" + EXPECTED_VERSION + ").");
+console.log("All 7 manifests, relative assets/paths, SVG dimensions, SECURITY.md, and SKILL.md frontmatters validated (v" + EXPECTED_VERSION + ").");
