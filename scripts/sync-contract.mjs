@@ -190,10 +190,6 @@ async function main() {
     d.version = version;
   }, changedFiles);
 
-  updateJsonFile(".claude-plugin/.mcp.json", (d) => {
-    if (d.mcpServers?.gather) d.mcpServers.gather.url = endpoint;
-  }, changedFiles);
-
   updateJsonFile(".claude-plugin/marketplace.json", (d) => {
     if (Array.isArray(d.plugins) && d.plugins[0]) {
       d.plugins[0].version = version;
