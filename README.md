@@ -5,7 +5,7 @@ Cross-platform plugin bundle connecting **Antigravity (AGY)**, **Claude Code**, 
 ## Features
 
 <!-- BEGIN:CONTRACT_FEATURES -->
-- **32 Studio Planning Tools (`v1.4.1`)**: Workspace summary, weekly schedule & utilization, capacity search, projects & phases, real pause/resume timeline shifting, allocations & placeholder roles, time off, custom studio holidays, and sales pipeline leads.
+- **35 Studio Planning Tools (`v1.4.1`)**: Workspace summary, weekly schedule & utilization, capacity search, projects & phases, real pause/resume timeline shifting, allocations & placeholder roles, time off, custom studio holidays, and sales pipeline leads.
 <!-- END:CONTRACT_FEATURES -->
 - **Native MCP Prompts**: `weekly-hygiene`, `capacity-check`, and `staff-project`.
 - **Interactive SEP-1865 MCP App (`ui://gather/schedule-preview.html`)**: Renders inline studio utilization cards and weekly schedule heatmaps in supporting hosts.
