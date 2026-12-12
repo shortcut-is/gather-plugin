@@ -165,8 +165,13 @@ async function main() {
   const featuresBlock = `- **${toolCount} Studio Planning Tools (\`v${version}\`)**: Workspace summary, weekly schedule & utilization, capacity search, projects & phases, real pause/resume timeline shifting, allocations & placeholder roles, time off, custom studio holidays, and sales pipeline leads.`;
   readme = replaceManagedBlock(readme, "CONTRACT_FEATURES", featuresBlock, "README.md");
 
+  const workspaceAppsPath =
+    typeof contract.settings?.path === "string" && contract.settings.path.length > 0
+      ? contract.settings.path
+      : "Settings -> Workspace -> API & Agents";
+
   const authBlock = [
-    `- **Interactive AI Clients (Recommended)**: Use **OAuth 2.1**. Connect with only \`${endpoint}\`; Gather automatically advertises RFC 9728 / RFC 8414 discovery metadata, registers your client via RFC 7591, opens \`/oauth/authorize\` for studio & scope approval, and attributes every action to your Gather member account. Manage or revoke connected apps anytime in **${contract.settings.connected_apps_path}**.`,
+    `- **Interactive AI Clients (Recommended)**: Use **OAuth 2.1**. Connect with only \`${endpoint}\`; Gather automatically advertises RFC 9728 / RFC 8414 discovery metadata, registers your client via RFC 7591, opens \`/oauth/authorize\` for studio & scope approval, and attributes every action to your Gather member account. Manage or revoke your connected apps anytime in **${contract.settings.connected_apps_path}** (workspace admins can also review workspace-wide connections under **${workspaceAppsPath}**).`,
     `- **Headless Automation / CI**: Workspace Admins on **${planList}** plans can still create scoped \`gth_live_…\` Workspace API keys under **${contract.settings.api_keys_path}** (${scopeList}).`,
   ].join("\n");
   readme = replaceManagedBlock(readme, "CONTRACT_AUTH", authBlock, "README.md");

@@ -60,7 +60,7 @@ node scripts/validate.mjs
 ## OAuth 2.1 vs API Keys
 
 <!-- BEGIN:CONTRACT_AUTH -->
-- **Interactive AI Clients (Recommended)**: Use **OAuth 2.1**. Connect with only `https://gatherplan.app/api/mcp`; Gather automatically advertises RFC 9728 / RFC 8414 discovery metadata, registers your client via RFC 7591, opens `/oauth/authorize` for studio & scope approval, and attributes every action to your Gather member account. Manage or revoke connected apps anytime in **Settings -> Workspace -> API & Agents -> Connected apps**.
+- **Interactive AI Clients (Recommended)**: Use **OAuth 2.1**. Connect with only `https://gatherplan.app/api/mcp`; Gather automatically advertises RFC 9728 / RFC 8414 discovery metadata, registers your client via RFC 7591, opens `/oauth/authorize` for studio & scope approval, and attributes every action to your Gather member account. Manage or revoke your connected apps anytime in **Settings -> You -> Sessions -> Connected AI apps** (workspace admins can also review workspace-wide connections under **Settings -> Workspace -> API & Agents**).
 - **Headless Automation / CI**: Workspace Admins on **Studio and Scale** plans can still create scoped `gth_live_…` Workspace API keys under **Settings -> Workspace -> API & Agents -> API keys** (`read`, `schedule:write`, `projects:write`, `leads:write`).
 <!-- END:CONTRACT_AUTH -->
 
