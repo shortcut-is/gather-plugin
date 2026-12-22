@@ -78,6 +78,26 @@ function validateContract(contract) {
       `Contract tool_count (${contract.tool_count}) does not match tools.length (${contract.tools.length}).`,
     );
   }
+  for (const tool of contract.tools) {
+    if (!tool || typeof tool.name !== "string" || !/^gather_[a-z0-9_]+$/.test(tool.name)) {
+      throw new Error(`Invalid contract tool entry: ${JSON.stringify(tool)}`);
+    }
+  }
+
+  if (!Array.isArray(contract.tool_groups) || contract.tool_groups.length === 0) {
+    throw new Error("Contract tool_groups array is missing or empty.");
+  }
+  for (const group of contract.tool_groups) {
+    if (
+      !group ||
+      typeof group.id !== "string" ||
+      typeof group.title !== "string" ||
+      group.title.trim().length === 0 ||
+      !Array.isArray(group.tools)
+    ) {
+      throw new Error(`Invalid contract tool_group entry: ${JSON.stringify(group)}`);
+    }
+  }
 
   if (!Array.isArray(contract.clients) || contract.clients.length === 0) {
     throw new Error("Contract clients array is missing or empty.");
@@ -95,6 +115,10 @@ function validateContract(contract) {
     throw new Error("Contract scopes array is missing or empty.");
   }
 
+  if (!Array.isArray(contract.prompts)) {
+    throw new Error("Contract prompts array is missing.");
+  }
+
   if (!Array.isArray(contract.plans?.required) || contract.plans.required.length === 0) {
     throw new Error("Contract plans.required array is missing or empty.");
   }
@@ -105,6 +129,43 @@ function validateContract(contract) {
   ) {
     throw new Error("Contract settings paths are missing.");
   }
+}
+
+function buildContractSnapshot(contract) {
+  return {
+    schema_version: contract.schema_version,
+    server: {
+      name: contract.server.name ?? "gather",
+      version: contract.server.version,
+      endpoint: contract.server.endpoint,
+      ...(typeof contract.server.contract_url === "string"
+        ? { contract_url: contract.server.contract_url }
+        : {}),
+    },
+    tool_count: contract.tools.length,
+    scopes: contract.scopes.map(({ id, mode, description }) => ({
+      id,
+      mode,
+      description,
+    })),
+    tool_groups: contract.tool_groups.map(({ id, title, scopes, tools }) => ({
+      id,
+      title,
+      scopes: Array.isArray(scopes) ? [...scopes] : [],
+      tools: [...tools],
+    })),
+    tools: contract.tools.map(({ name, group, mode, destructive, required_scopes }) => ({
+      name,
+      group,
+      mode,
+      destructive: Boolean(destructive),
+      required_scopes: Array.isArray(required_scopes) ? [...required_scopes] : [],
+    })),
+    prompts: [...contract.prompts],
+    ...(Array.isArray(contract.app_resources)
+      ? { app_resources: [...contract.app_resources] }
+      : {}),
+  };
 }
 
 function replaceManagedBlock(content, marker, replacement, filePath) {
@@ -162,7 +223,8 @@ async function main() {
   const readmePath = path.join(ROOT, "README.md");
   let readme = readFileSync(readmePath, "utf8");
 
-  const featuresBlock = `- **${toolCount} Studio Planning Tools (\`v${version}\`)**: Workspace summary, weekly schedule & utilization, capacity search, projects & phases, real pause/resume timeline shifting, allocations & placeholder roles, time off, custom studio holidays, and sales pipeline leads.`;
+  const groupSummary = contract.tool_groups.map((group) => group.title.trim()).join(" · ");
+  const featuresBlock = `- **${toolCount} Studio Planning Tools (\`v${version}\`)**: ${groupSummary}.`;
   readme = replaceManagedBlock(readme, "CONTRACT_FEATURES", featuresBlock, "README.md");
 
   const workspaceAppsPath =
@@ -178,7 +240,11 @@ async function main() {
 
   writeIfChanged("README.md", readme, changedFiles);
 
-  // 2. Update versions and endpoint URLs across all 8 plugin manifests
+  // 2. Write normalized offline contract snapshot
+  const snapshot = buildContractSnapshot(contract);
+  writeIfChanged("contract.snapshot.json", `${JSON.stringify(snapshot, null, 2)}\n`, changedFiles);
+
+  // 3. Update versions and endpoint URLs across all 7 plugin manifests
   updateJsonFile("plugin.json", (d) => {
     d.version = version;
   }, changedFiles);
@@ -210,7 +276,7 @@ async function main() {
     if (d.mcpServers?.gather) d.mcpServers.gather.url = endpoint;
   }, changedFiles);
 
-  // 3. Update EXPECTED_VERSION in scripts/validate.mjs
+  // 4. Update EXPECTED_VERSION in scripts/validate.mjs
   const validatePath = path.join(ROOT, "scripts/validate.mjs");
   const validateSrc = readFileSync(validatePath, "utf8");
   const nextValidateSrc = validateSrc.replace(
