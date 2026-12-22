@@ -6,6 +6,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXPECTED_VERSION = "1.4.1";
 const DEFAULT_SNAPSHOT_PATH = path.join(ROOT, "contract.snapshot.json");
 const SUPPORTED_SCHEMA_MAJOR = 1;
+const FETCH_TIMEOUT_MS = 15_000;
 
 const REQUIRED_SKILLS = [
   "skills/gather-resourcing/SKILL.md",
@@ -87,17 +88,24 @@ async function loadContract(opts) {
   if (opts.contractUrl) {
     if (opts.contractUrl.startsWith("file://")) {
       return {
+        loaded: true,
         source: opts.contractUrl,
         data: JSON.parse(readFileSync(new URL(opts.contractUrl), "utf8")),
       };
     }
+    if (!/^https?:\/\//.test(opts.contractUrl)) {
+      throw new Error(
+        `Unsupported --contract-url scheme "${opts.contractUrl}" (expected https://, http://, or file://).`,
+      );
+    }
     const response = await fetch(opts.contractUrl, {
       headers: { Accept: "application/json", "User-Agent": "gather-plugin-validator" },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!response.ok) {
       throw new Error(`Failed to fetch contract from ${opts.contractUrl}: HTTP ${response.status}`);
     }
-    return { source: opts.contractUrl, data: await response.json() };
+    return { loaded: true, source: opts.contractUrl, data: await response.json() };
   }
 
   const resolvedPath = opts.contractFile
@@ -107,13 +115,13 @@ async function loadContract(opts) {
 
   if (!existsSync(resolvedPath)) {
     errors.push(`Missing contract file: ${label}`);
-    return { source: label, data: null };
+    return { loaded: false, source: label, data: null };
   }
   try {
-    return { source: label, data: JSON.parse(readFileSync(resolvedPath, "utf8")) };
+    return { loaded: true, source: label, data: JSON.parse(readFileSync(resolvedPath, "utf8")) };
   } catch (err) {
     errors.push(`Invalid JSON in ${label}: ${err.message}`);
-    return { source: label, data: null };
+    return { loaded: false, source: label, data: null };
   }
 }
 
@@ -123,7 +131,15 @@ function checkRelativeTarget(sourceFile, targetPath, expectDir = false) {
     return;
   }
   if (/^https?:\/\//.test(targetPath)) return;
+  if (path.isAbsolute(targetPath)) {
+    errors.push(`${sourceFile}: absolute path reference not allowed: ${targetPath}`);
+    return;
+  }
   const resolved = path.resolve(ROOT, targetPath);
+  if (resolved !== ROOT && !resolved.startsWith(`${ROOT}${path.sep}`)) {
+    errors.push(`${sourceFile}: path escapes repository root: ${targetPath}`);
+    return;
+  }
   if (!existsSync(resolved)) {
     errors.push(`${sourceFile}: referenced path does not exist: ${targetPath}`);
     return;
@@ -162,7 +178,7 @@ function discoverSkillFiles() {
 }
 
 function validateContractMetadata(contract, source) {
-  if (!contract || typeof contract !== "object") {
+  if (!contract || typeof contract !== "object" || Array.isArray(contract)) {
     errors.push(`${source}: contract must be a JSON object`);
     return null;
   }
@@ -189,6 +205,24 @@ function validateContractMetadata(contract, source) {
     `${source}: invalid server.endpoint "${String(contract.server?.endpoint)}"`,
   );
 
+  const scopes = Array.isArray(contract.scopes) ? contract.scopes : [];
+  assert(scopes.length > 0, `${source}: scopes array is missing or empty`);
+  const scopeIds = [];
+  const scopeSet = new Set();
+  for (const s of scopes) {
+    const id = typeof s === "string" ? s : s?.id;
+    if (typeof id !== "string" || id.trim().length === 0) {
+      errors.push(`${source}: invalid scope entry "${String(id)}"`);
+      continue;
+    }
+    if (scopeSet.has(id)) {
+      errors.push(`${source}: duplicate scope "${id}"`);
+      continue;
+    }
+    scopeSet.add(id);
+    scopeIds.push(id);
+  }
+
   const tools = Array.isArray(contract.tools) ? contract.tools : [];
   assert(tools.length > 0, `${source}: tools array is missing or empty`);
   assert(
@@ -207,17 +241,48 @@ function validateContractMetadata(contract, source) {
       errors.push(`${source}: duplicate tool "${name}"`);
     }
     publicToolNames.add(name);
+
+    if (tool && typeof tool === "object" && Array.isArray(tool.required_scopes)) {
+      for (const reqScope of tool.required_scopes) {
+        assert(
+          scopeSet.has(reqScope),
+          `${source}: tool "${name}" requires undeclared scope "${String(reqScope)}"`,
+        );
+      }
+    }
   }
 
-  const scopes = Array.isArray(contract.scopes) ? contract.scopes : [];
-  assert(scopes.length > 0, `${source}: scopes array is missing or empty`);
-  const scopeIds = scopes.map((s) => (typeof s === "string" ? s : s?.id)).filter(Boolean);
-  assert(scopeIds.length === scopes.length, `${source}: one or more scopes missing id`);
+  const toolGroups = Array.isArray(contract.tool_groups) ? contract.tool_groups : [];
+  assert(toolGroups.length > 0, `${source}: tool_groups array is missing or empty`);
+  for (const group of toolGroups) {
+    if (
+      !group ||
+      typeof group.id !== "string" ||
+      group.id.trim().length === 0 ||
+      typeof group.title !== "string" ||
+      group.title.trim().length === 0 ||
+      !Array.isArray(group.tools) ||
+      group.tools.length === 0
+    ) {
+      errors.push(`${source}: invalid tool_group entry: ${JSON.stringify(group)}`);
+      continue;
+    }
+    for (const toolName of group.tools) {
+      assert(
+        publicToolNames.has(toolName),
+        `${source}: tool_group "${group.id}" references unknown tool "${String(toolName)}"`,
+      );
+    }
+  }
 
   const prompts = Array.isArray(contract.prompts) ? contract.prompts : [];
   assert(prompts.length > 0, `${source}: prompts array is missing or empty`);
-
-  const toolGroups = Array.isArray(contract.tool_groups) ? contract.tool_groups : [];
+  for (const prompt of prompts) {
+    assert(
+      typeof prompt === "string" && prompt.trim().length > 0,
+      `${source}: invalid prompt entry "${String(prompt)}"`,
+    );
+  }
 
   return {
     version: contract.server?.version ?? EXPECTED_VERSION,
@@ -237,6 +302,8 @@ function validateReadme(meta) {
     return;
   }
   const readme = readFileSync(readmePath, "utf8");
+  const expectedScopeSet = new Set(meta.scopeIds);
+  const hasPublicPipelineGroup = meta.toolGroups.some((g) => g.id === "pipeline");
 
   const featuresBlock = extractManagedBlock(readme, "CONTRACT_FEATURES", "README.md");
   if (featuresBlock !== null) {
@@ -258,14 +325,6 @@ function validateReadme(meta) {
       );
     }
 
-    const hasPublicPipelineGroup = meta.toolGroups.some((g) => g.id === "pipeline");
-    if (!hasPublicPipelineGroup) {
-      assert(
-        !/\bpipeline\b/i.test(featuresBlock),
-        "README.md (CONTRACT_FEATURES): must not advertise internal Pipeline tools as public",
-      );
-    }
-
     for (const group of meta.toolGroups) {
       if (typeof group.title === "string" && group.title.trim().length > 0) {
         assert(
@@ -276,6 +335,19 @@ function validateReadme(meta) {
     }
   }
 
+  if (!hasPublicPipelineGroup) {
+    assert(
+      !/\bpipeline\b/i.test(readme),
+      "README.md: must not advertise internal Pipeline tools as public",
+    );
+  }
+  if (!expectedScopeSet.has("leads:write")) {
+    assert(
+      !/\bleads:write\b/.test(readme),
+      "README.md: must not advertise internal `leads:write` scope as public",
+    );
+  }
+
   const authBlock = extractManagedBlock(readme, "CONTRACT_AUTH", "README.md");
   if (authBlock !== null) {
     assert(
@@ -283,7 +355,6 @@ function validateReadme(meta) {
       `README.md (CONTRACT_AUTH): missing endpoint \`${meta.endpoint}\``,
     );
 
-    const expectedScopeSet = new Set(meta.scopeIds);
     for (const scopeId of meta.scopeIds) {
       assert(
         authBlock.includes(`\`${scopeId}\``),
@@ -291,7 +362,7 @@ function validateReadme(meta) {
       );
     }
 
-    // Extract the parenthesized backtick scope list on the API keys bullet to catch stale scopes
+    // Extract the parenthesized backtick scope list on the API keys bullet to catch stale or duplicate scopes
     const apiKeysLine = authBlock
       .split("\n")
       .find((line) => /API keys/i.test(line));
@@ -304,15 +375,20 @@ function validateReadme(meta) {
       );
       if (scopeParens) {
         const listedScopes = [...scopeParens[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-        for (const listed of listedScopes) {
+        const uniqueListedScopes = new Set(listedScopes);
+        assert(
+          uniqueListedScopes.size === listedScopes.length,
+          `README.md (CONTRACT_AUTH): duplicate scope listed (${listedScopes.join(", ")})`,
+        );
+        for (const listed of uniqueListedScopes) {
           assert(
             expectedScopeSet.has(listed),
             `README.md (CONTRACT_AUTH): unexpected scope \`${listed}\` (allowed: ${meta.scopeIds.join(", ")})`,
           );
         }
         assert(
-          listedScopes.length === meta.scopeIds.length,
-          `README.md (CONTRACT_AUTH): expected ${meta.scopeIds.length} public scopes (${meta.scopeIds.join(", ")}), found ${listedScopes.length} (${listedScopes.join(", ")})`,
+          uniqueListedScopes.size === expectedScopeSet.size,
+          `README.md (CONTRACT_AUTH): expected ${expectedScopeSet.size} public scopes (${meta.scopeIds.join(", ")}), found ${uniqueListedScopes.size} (${[...uniqueListedScopes].join(", ")})`,
         );
       }
     }
@@ -334,6 +410,20 @@ function validateReadme(meta) {
   }
 }
 
+function validateManifestDescriptions(meta, manifests) {
+  const hasPublicPipelineGroup = meta.toolGroups.some((g) => g.id === "pipeline");
+  if (hasPublicPipelineGroup) return;
+
+  for (const [file, text] of manifests) {
+    if (typeof text === "string") {
+      assert(
+        !/\bpipeline\b/i.test(text),
+        `${file}: description must not advertise internal Pipeline tools as public`,
+      );
+    }
+  }
+}
+
 function validateSkills(meta) {
   const skillFiles = discoverSkillFiles();
   for (const skillRel of skillFiles) {
@@ -343,7 +433,7 @@ function validateSkills(meta) {
       continue;
     }
     const content = readFileSync(skillPath, "utf8");
-    const match = content.match(/^---\n([\s\S]*?)\n---/);
+    const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
     assert(Boolean(match), `${skillRel}: missing YAML frontmatter`);
     if (match) {
       assert(/^name:\s*\S+/m.test(match[1]), `${skillRel}: frontmatter missing name`);
@@ -390,8 +480,9 @@ function validateSkills(meta) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const { source: contractSource, data: contractData } = await loadContract(opts);
-  const meta = contractData ? validateContractMetadata(contractData, contractSource) : null;
+  const { loaded: contractLoaded, source: contractSource, data: contractData } =
+    await loadContract(opts);
+  const meta = contractLoaded ? validateContractMetadata(contractData, contractSource) : null;
   const expectedEndpoint = meta?.endpoint ?? "https://gatherplan.app/api/mcp";
 
   // 1. Validate all JSON manifests
@@ -473,9 +564,19 @@ async function main() {
     assert(svg.includes('viewBox="0 0 128 128"'), 'assets/logo.svg missing viewBox="0 0 128 128"');
   }
 
-  // 6. README contract parity
+  // 6. README and manifest description contract parity
   if (meta) {
     validateReadme(meta);
+    validateManifestDescriptions(meta, [
+      ["plugin.json", agyManifest?.description],
+      [".claude-plugin/plugin.json", claudeManifest?.description],
+      [".claude-plugin/marketplace.json", claudeMarketplace?.description],
+      [".claude-plugin/marketplace.json", claudeMarketplace?.plugins?.[0]?.description],
+      [".codex-plugin/plugin.json", codexOfficial?.description],
+      [".codex-plugin/plugin.json", codexOfficial?.interface?.shortDescription],
+      [".codex-plugin/plugin.json", codexOfficial?.interface?.longDescription],
+      ["codex/plugin.json", codexCompat?.description],
+    ]);
   }
 
   // 7. SKILL.md frontmatter, tool allowlist, and stale key checks
@@ -483,7 +584,7 @@ async function main() {
 
   assert(existsSync(path.join(ROOT, "SECURITY.md")), "Missing SECURITY.md");
 
-  if (errors.length > 0) {
+  if (errors.length > 0 || !meta) {
     console.error("Plugin validation failed:");
     for (const err of errors) {
       console.error(" -", err);
@@ -492,7 +593,7 @@ async function main() {
   }
 
   console.log(
-    `All 7 manifests, README contract blocks, ${skillCount} skills, contract snapshot (${meta.toolCount} public tools, ${meta.scopeIds.length} scopes), SVG dimensions, and SECURITY.md validated (v${EXPECTED_VERSION}).`,
+    `All 7 manifests, README contract blocks, ${skillCount} skills, contract (${contractSource}: ${meta.toolCount} public tools, ${meta.scopeIds.length} scopes), SVG dimensions, and SECURITY.md validated (v${EXPECTED_VERSION}).`,
   );
 }
 
