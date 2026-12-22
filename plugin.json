@@ -3,7 +3,7 @@
   "name": "gather",
   "displayName": "Gather",
   "version": "1.4.1",
-  "description": "Studio resource planning and capacity scheduling with Gather. Query weekly utilization, find available bench capacity, book or pause projects, log time off and holidays, and manage pipeline leads.",
+  "description": "Studio resource planning and capacity scheduling with Gather. Query weekly utilization, find available bench capacity, book or pause projects, and log time off and studio holidays.",
   "logo": "assets/logo.svg",
   "mcpServers": "./mcp_config.json",
   "suggestedPrompts": [

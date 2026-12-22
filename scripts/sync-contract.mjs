@@ -6,21 +6,36 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_CONTRACT_URL =
   process.env.GATHER_MCP_CONTRACT_URL || "https://gatherplan.app/api/mcp/contract";
 const SUPPORTED_SCHEMA_MAJOR = 1;
+const FETCH_TIMEOUT_MS = 15_000;
 
 function parseArgs(argv) {
-  const opts = { url: DEFAULT_CONTRACT_URL, file: null };
+  const opts = { url: null, file: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--file" && argv[i + 1]) {
+    if (arg === "--file") {
+      if (!argv[i + 1]) {
+        throw new Error("Missing value for --file");
+      }
       opts.file = argv[++i];
-    } else if (arg === "--url" && argv[i + 1]) {
+    } else if (arg === "--url") {
+      if (!argv[i + 1]) {
+        throw new Error("Missing value for --url");
+      }
       opts.url = argv[++i];
     } else if (arg === "--help" || arg === "-h") {
       console.log(
         "Usage: node scripts/sync-contract.mjs [--url <https://...>] [--file <path/to/contract.json>]",
       );
       process.exit(0);
+    } else {
+      throw new Error(`Unknown option: ${arg}`);
     }
+  }
+  if (opts.file && opts.url) {
+    throw new Error("Pass either --file or --url, not both.");
+  }
+  if (!opts.file && !opts.url) {
+    opts.url = DEFAULT_CONTRACT_URL;
   }
   return opts;
 }
@@ -33,8 +48,12 @@ async function loadContract({ url, file }) {
   if (url.startsWith("file://")) {
     return JSON.parse(readFileSync(new URL(url), "utf8"));
   }
+  if (!/^https?:\/\//.test(url)) {
+    throw new Error(`Unsupported contract URL scheme "${url}" (expected https://, http://, or file://).`);
+  }
   const response = await fetch(url, {
     headers: { Accept: "application/json", "User-Agent": "gather-plugin-contract-sync" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new Error(`Failed to fetch MCP contract from ${url}: HTTP ${response.status}`);
@@ -43,7 +62,7 @@ async function loadContract({ url, file }) {
 }
 
 function validateContract(contract) {
-  if (!contract || typeof contract !== "object") {
+  if (!contract || typeof contract !== "object" || Array.isArray(contract)) {
     throw new Error("Invalid contract payload: expected JSON object.");
   }
 
@@ -78,6 +97,38 @@ function validateContract(contract) {
       `Contract tool_count (${contract.tool_count}) does not match tools.length (${contract.tools.length}).`,
     );
   }
+  const toolNames = new Set();
+  for (const tool of contract.tools) {
+    if (!tool || typeof tool.name !== "string" || !/^gather_[a-z0-9_]+$/.test(tool.name)) {
+      throw new Error(`Invalid contract tool entry: ${JSON.stringify(tool)}`);
+    }
+    if (toolNames.has(tool.name)) {
+      throw new Error(`Duplicate contract tool "${tool.name}".`);
+    }
+    toolNames.add(tool.name);
+  }
+
+  if (!Array.isArray(contract.tool_groups) || contract.tool_groups.length === 0) {
+    throw new Error("Contract tool_groups array is missing or empty.");
+  }
+  for (const group of contract.tool_groups) {
+    if (
+      !group ||
+      typeof group.id !== "string" ||
+      group.id.trim().length === 0 ||
+      typeof group.title !== "string" ||
+      group.title.trim().length === 0 ||
+      !Array.isArray(group.tools) ||
+      group.tools.length === 0
+    ) {
+      throw new Error(`Invalid contract tool_group entry: ${JSON.stringify(group)}`);
+    }
+    for (const toolName of group.tools) {
+      if (!toolNames.has(toolName)) {
+        throw new Error(`Contract tool_group "${group.id}" references unknown tool "${String(toolName)}".`);
+      }
+    }
+  }
 
   if (!Array.isArray(contract.clients) || contract.clients.length === 0) {
     throw new Error("Contract clients array is missing or empty.");
@@ -94,6 +145,33 @@ function validateContract(contract) {
   if (!Array.isArray(contract.scopes) || contract.scopes.length === 0) {
     throw new Error("Contract scopes array is missing or empty.");
   }
+  const scopeIds = new Set();
+  for (const scope of contract.scopes) {
+    if (
+      !scope ||
+      typeof scope.id !== "string" ||
+      scope.id.trim().length === 0 ||
+      typeof scope.mode !== "string" ||
+      scope.mode.trim().length === 0 ||
+      typeof scope.description !== "string" ||
+      scope.description.trim().length === 0
+    ) {
+      throw new Error(`Invalid contract scope entry: ${JSON.stringify(scope)}`);
+    }
+    if (scopeIds.has(scope.id)) {
+      throw new Error(`Duplicate contract scope "${scope.id}".`);
+    }
+    scopeIds.add(scope.id);
+  }
+
+  if (!Array.isArray(contract.prompts) || contract.prompts.length === 0) {
+    throw new Error("Contract prompts array is missing or empty.");
+  }
+  for (const prompt of contract.prompts) {
+    if (typeof prompt !== "string" || prompt.trim().length === 0) {
+      throw new Error(`Invalid contract prompt entry: ${JSON.stringify(prompt)}`);
+    }
+  }
 
   if (!Array.isArray(contract.plans?.required) || contract.plans.required.length === 0) {
     throw new Error("Contract plans.required array is missing or empty.");
@@ -105,6 +183,43 @@ function validateContract(contract) {
   ) {
     throw new Error("Contract settings paths are missing.");
   }
+}
+
+function buildContractSnapshot(contract) {
+  return {
+    schema_version: contract.schema_version,
+    server: {
+      name: contract.server.name ?? "gather",
+      version: contract.server.version,
+      endpoint: contract.server.endpoint,
+      ...(typeof contract.server.contract_url === "string"
+        ? { contract_url: contract.server.contract_url }
+        : {}),
+    },
+    tool_count: contract.tools.length,
+    scopes: contract.scopes.map(({ id, mode, description }) => ({
+      id,
+      mode,
+      description,
+    })),
+    tool_groups: contract.tool_groups.map(({ id, title, scopes, tools }) => ({
+      id,
+      title,
+      scopes: Array.isArray(scopes) ? [...scopes] : [],
+      tools: [...tools],
+    })),
+    tools: contract.tools.map(({ name, group, mode, destructive, required_scopes }) => ({
+      name,
+      group,
+      mode,
+      destructive: Boolean(destructive),
+      required_scopes: Array.isArray(required_scopes) ? [...required_scopes] : [],
+    })),
+    prompts: [...contract.prompts],
+    ...(Array.isArray(contract.app_resources)
+      ? { app_resources: [...contract.app_resources] }
+      : {}),
+  };
 }
 
 function replaceManagedBlock(content, marker, replacement, filePath) {
@@ -162,7 +277,8 @@ async function main() {
   const readmePath = path.join(ROOT, "README.md");
   let readme = readFileSync(readmePath, "utf8");
 
-  const featuresBlock = `- **${toolCount} Studio Planning Tools (\`v${version}\`)**: Workspace summary, weekly schedule & utilization, capacity search, projects & phases, real pause/resume timeline shifting, allocations & placeholder roles, time off, custom studio holidays, and sales pipeline leads.`;
+  const groupSummary = contract.tool_groups.map((group) => group.title.trim()).join(" · ");
+  const featuresBlock = `- **${toolCount} Studio Planning Tools (\`v${version}\`)**: ${groupSummary}.`;
   readme = replaceManagedBlock(readme, "CONTRACT_FEATURES", featuresBlock, "README.md");
 
   const workspaceAppsPath =
@@ -178,7 +294,11 @@ async function main() {
 
   writeIfChanged("README.md", readme, changedFiles);
 
-  // 2. Update versions and endpoint URLs across all 8 plugin manifests
+  // 2. Write normalized offline contract snapshot
+  const snapshot = buildContractSnapshot(contract);
+  writeIfChanged("contract.snapshot.json", `${JSON.stringify(snapshot, null, 2)}\n`, changedFiles);
+
+  // 3. Update versions and endpoint URLs across all 7 plugin manifests
   updateJsonFile("plugin.json", (d) => {
     d.version = version;
   }, changedFiles);
@@ -210,7 +330,7 @@ async function main() {
     if (d.mcpServers?.gather) d.mcpServers.gather.url = endpoint;
   }, changedFiles);
 
-  // 3. Update EXPECTED_VERSION in scripts/validate.mjs
+  // 4. Update EXPECTED_VERSION in scripts/validate.mjs
   const validatePath = path.join(ROOT, "scripts/validate.mjs");
   const validateSrc = readFileSync(validatePath, "utf8");
   const nextValidateSrc = validateSrc.replace(

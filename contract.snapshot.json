@@ -1,0 +1,359 @@
+{
+  "schema_version": "1.0.0",
+  "server": {
+    "name": "gather",
+    "version": "1.4.1",
+    "endpoint": "https://gatherplan.app/api/mcp",
+    "contract_url": "https://gatherplan.app/api/mcp/contract"
+  },
+  "tool_count": 27,
+  "scopes": [
+    {
+      "id": "read",
+      "mode": "read",
+      "description": "Read schedules, capacity, people, roles, projects, clients, and time off."
+    },
+    {
+      "id": "schedule:write",
+      "mode": "write",
+      "description": "Create, update, and delete timeline allocations, time off, custom studio holidays, and member capacity."
+    },
+    {
+      "id": "projects:write",
+      "mode": "write",
+      "description": "Create, update, pause, and resume projects, and manage phases and milestones."
+    }
+  ],
+  "tool_groups": [
+    {
+      "id": "schedule",
+      "title": "Schedule & capacity",
+      "scopes": [
+        "read",
+        "schedule:write"
+      ],
+      "tools": [
+        "gather_get_workspace_summary",
+        "gather_get_schedule",
+        "gather_find_available_capacity",
+        "gather_create_allocation",
+        "gather_update_allocation",
+        "gather_delete_allocation"
+      ]
+    },
+    {
+      "id": "people",
+      "title": "People & roles",
+      "scopes": [
+        "read",
+        "schedule:write"
+      ],
+      "tools": [
+        "gather_list_people",
+        "gather_list_roles",
+        "gather_create_role",
+        "gather_create_person",
+        "gather_update_member_capacity"
+      ]
+    },
+    {
+      "id": "projects",
+      "title": "Projects, phases & milestones",
+      "scopes": [
+        "read",
+        "projects:write"
+      ],
+      "tools": [
+        "gather_list_projects",
+        "gather_get_project",
+        "gather_create_project",
+        "gather_update_project",
+        "gather_pause_project",
+        "gather_resume_project",
+        "gather_create_phase",
+        "gather_update_phase",
+        "gather_delete_phase"
+      ]
+    },
+    {
+      "id": "clients",
+      "title": "Clients",
+      "scopes": [
+        "read",
+        "projects:write"
+      ],
+      "tools": [
+        "gather_list_clients",
+        "gather_create_client"
+      ]
+    },
+    {
+      "id": "timeoff",
+      "title": "Time off & holidays",
+      "scopes": [
+        "read",
+        "schedule:write"
+      ],
+      "tools": [
+        "gather_list_time_off",
+        "gather_create_time_off",
+        "gather_delete_time_off",
+        "gather_create_custom_holiday",
+        "gather_delete_custom_holiday"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "gather_get_workspace_summary",
+      "group": "schedule",
+      "mode": "read",
+      "destructive": false,
+      "required_scopes": [
+        "read"
+      ]
+    },
+    {
+      "name": "gather_list_projects",
+      "group": "projects",
+      "mode": "read",
+      "destructive": false,
+      "required_scopes": [
+        "read"
+      ]
+    },
+    {
+      "name": "gather_get_project",
+      "group": "projects",
+      "mode": "read",
+      "destructive": false,
+      "required_scopes": [
+        "read"
+      ]
+    },
+    {
+      "name": "gather_list_clients",
+      "group": "clients",
+      "mode": "read",
+      "destructive": false,
+      "required_scopes": [
+        "read"
+      ]
+    },
+    {
+      "name": "gather_list_roles",
+      "group": "people",
+      "mode": "read",
+      "destructive": false,
+      "required_scopes": [
+        "read"
+      ]
+    },
+    {
+      "name": "gather_list_people",
+      "group": "people",
+      "mode": "read",
+      "destructive": false,
+      "required_scopes": [
+        "read"
+      ]
+    },
+    {
+      "name": "gather_get_schedule",
+      "group": "schedule",
+      "mode": "read",
+      "destructive": false,
+      "required_scopes": [
+        "read"
+      ]
+    },
+    {
+      "name": "gather_find_available_capacity",
+      "group": "schedule",
+      "mode": "read",
+      "destructive": false,
+      "required_scopes": [
+        "read"
+      ]
+    },
+    {
+      "name": "gather_list_time_off",
+      "group": "timeoff",
+      "mode": "read",
+      "destructive": false,
+      "required_scopes": [
+        "read"
+      ]
+    },
+    {
+      "name": "gather_create_client",
+      "group": "clients",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "projects:write"
+      ]
+    },
+    {
+      "name": "gather_create_role",
+      "group": "people",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "schedule:write"
+      ]
+    },
+    {
+      "name": "gather_create_person",
+      "group": "people",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "schedule:write"
+      ]
+    },
+    {
+      "name": "gather_create_project",
+      "group": "projects",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "projects:write"
+      ]
+    },
+    {
+      "name": "gather_update_project",
+      "group": "projects",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "projects:write"
+      ]
+    },
+    {
+      "name": "gather_pause_project",
+      "group": "projects",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "projects:write"
+      ]
+    },
+    {
+      "name": "gather_resume_project",
+      "group": "projects",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "projects:write"
+      ]
+    },
+    {
+      "name": "gather_create_phase",
+      "group": "projects",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "projects:write"
+      ]
+    },
+    {
+      "name": "gather_update_phase",
+      "group": "projects",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "projects:write"
+      ]
+    },
+    {
+      "name": "gather_delete_phase",
+      "group": "projects",
+      "mode": "write",
+      "destructive": true,
+      "required_scopes": [
+        "projects:write"
+      ]
+    },
+    {
+      "name": "gather_create_allocation",
+      "group": "schedule",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "schedule:write"
+      ]
+    },
+    {
+      "name": "gather_update_allocation",
+      "group": "schedule",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "schedule:write"
+      ]
+    },
+    {
+      "name": "gather_delete_allocation",
+      "group": "schedule",
+      "mode": "write",
+      "destructive": true,
+      "required_scopes": [
+        "schedule:write"
+      ]
+    },
+    {
+      "name": "gather_create_time_off",
+      "group": "timeoff",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "schedule:write"
+      ]
+    },
+    {
+      "name": "gather_delete_time_off",
+      "group": "timeoff",
+      "mode": "write",
+      "destructive": true,
+      "required_scopes": [
+        "schedule:write"
+      ]
+    },
+    {
+      "name": "gather_create_custom_holiday",
+      "group": "timeoff",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "schedule:write"
+      ]
+    },
+    {
+      "name": "gather_delete_custom_holiday",
+      "group": "timeoff",
+      "mode": "write",
+      "destructive": true,
+      "required_scopes": [
+        "schedule:write"
+      ]
+    },
+    {
+      "name": "gather_update_member_capacity",
+      "group": "people",
+      "mode": "write",
+      "destructive": false,
+      "required_scopes": [
+        "schedule:write"
+      ]
+    }
+  ],
+  "prompts": [
+    "weekly-hygiene",
+    "capacity-check",
+    "staff-project"
+  ],
+  "app_resources": [
+    "ui://gather/schedule-preview.html"
+  ]
+}

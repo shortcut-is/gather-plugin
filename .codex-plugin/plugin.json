@@ -23,7 +23,7 @@
   "interface": {
     "displayName": "Gather",
     "shortDescription": "Studio resource planning, team capacity forecasting, and scheduling via OAuth 2.1.",
-    "longDescription": "Connect OpenAI Codex to Gather for studio capacity planning, weekly utilization audits, project and phase booking, pause/resume timeline shifting, time off, studio holidays, and sales pipeline hygiene without exposing financial rates or private notes.",
+    "longDescription": "Connect OpenAI Codex to Gather for studio capacity planning, weekly utilization audits, project and phase booking, pause/resume timeline shifting, time off, and studio holidays without exposing financial rates or private notes.",
     "developerName": "Shortcut (Toma El Atajo)",
     "category": "Productivity",
     "capabilities": [

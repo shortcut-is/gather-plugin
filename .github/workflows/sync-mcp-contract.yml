@@ -51,6 +51,6 @@ jobs:
           body: |
             Automated sync from `${{ inputs.contract_url || 'https://gatherplan.app/api/mcp/contract' }}`.
 
-            - Updated managed sections in `README.md`
+            - Updated managed sections in `README.md` and `contract.snapshot.json`
             - Synced plugin manifest versions and endpoints
-            - Validated all 8 manifests via `node scripts/validate.mjs`
+            - Validated all 7 manifests, README contract blocks, and skills via `node scripts/validate.mjs`
