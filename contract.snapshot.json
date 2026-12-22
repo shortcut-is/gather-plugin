@@ -58,7 +58,7 @@
     },
     {
       "id": "projects",
-      "title": "Projects, phases & milestones",
+      "title": "Projects, phases, and milestones",
       "scopes": [
         "read",
         "projects:write"
