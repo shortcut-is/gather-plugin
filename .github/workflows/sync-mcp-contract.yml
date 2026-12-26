@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -45,20 +47,29 @@ jobs:
         run: |
           set -euo pipefail
           HAS_PAYLOAD="$(node -e '
-            const raw = process.env.CONTRACT_JSON || "";
+            const fs = require("node:fs");
+            const raw = (process.env.CONTRACT_JSON || "").trim();
+            if (!raw || raw === "null") {
+              console.log("false");
+              process.exit(0);
+            }
+            let parsed;
             try {
-              const parsed = JSON.parse(raw);
-              if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-                require("node:fs").writeFileSync(
-                  `${process.env.RUNNER_TEMP}/contract.json`,
-                  JSON.stringify(parsed, null, 2),
-                  "utf8",
-                );
-                console.log("true");
-                process.exit(0);
-              }
-            } catch {}
-            console.log("false");
+              parsed = JSON.parse(raw);
+            } catch (err) {
+              console.error("Invalid JSON in client_payload.contract:", err.message);
+              process.exit(1);
+            }
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+              console.error("Malformed client_payload.contract: expected a JSON object.");
+              process.exit(1);
+            }
+            fs.writeFileSync(
+              `${process.env.RUNNER_TEMP}/contract.json`,
+              JSON.stringify(parsed, null, 2),
+              "utf8",
+            );
+            console.log("true");
           ')"
 
           if [ "$HAS_PAYLOAD" = "true" ]; then
@@ -72,9 +83,13 @@ jobs:
               echo "source=Triggered by \`repository_dispatch\`." >> "$GITHUB_OUTPUT"
             fi
           else
+            if [[ "$CONTRACT_URL" != https://* ]]; then
+              echo "::error::CONTRACT_URL must use https:// in CI."
+              exit 1
+            fi
             echo "Syncing from contract URL: $CONTRACT_URL"
             node scripts/sync-contract.mjs --url "$CONTRACT_URL"
-            SAFE_URL="$(printf '%s' "$CONTRACT_URL" | tr -d '\r\n')"
+            SAFE_URL="$(printf '%s' "$CONTRACT_URL" | tr -d '\r\n`')"
             echo "source=Synced from \`${SAFE_URL}\` via \`${EVENT_NAME}\`." >> "$GITHUB_OUTPUT"
           fi
 
