@@ -1,8 +1,8 @@
 name: Sync MCP Contract
 
 on:
-  schedule:
-    - cron: "0 9 * * *"
+  repository_dispatch:
+    types: [sync-mcp-contract]
   workflow_dispatch:
     inputs:
       contract_url:
@@ -26,30 +26,71 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
-      - name: Sync live MCP contract metadata
+      - name: Sync MCP contract metadata
+        id: sync
+        shell: bash
         env:
-          GATHER_MCP_CONTRACT_URL: ${{ inputs.contract_url || 'https://gatherplan.app/api/mcp/contract' }}
-        run: node scripts/sync-contract.mjs
+          EVENT_NAME: ${{ github.event_name }}
+          CONTRACT_JSON: ${{ toJSON(github.event.client_payload.contract) }}
+          CONTRACT_URL: ${{ inputs.contract_url || github.event.client_payload.contract_url || 'https://gatherplan.app/api/mcp/contract' }}
+          SOURCE_REPO: ${{ github.event.client_payload.source_repo || '' }}
+          SOURCE_SHA: ${{ github.event.client_payload.source_sha || '' }}
+        run: |
+          set -euo pipefail
+          HAS_PAYLOAD="$(node -e '
+            const raw = process.env.CONTRACT_JSON || "";
+            try {
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                require("node:fs").writeFileSync(
+                  `${process.env.RUNNER_TEMP}/contract.json`,
+                  JSON.stringify(parsed, null, 2),
+                  "utf8",
+                );
+                console.log("true");
+                process.exit(0);
+              }
+            } catch {}
+            console.log("false");
+          ')"
+
+          if [ "$HAS_PAYLOAD" = "true" ]; then
+            echo "Syncing from repository_dispatch inline contract payload."
+            node scripts/sync-contract.mjs --file "$RUNNER_TEMP/contract.json"
+            SAFE_REPO="$(printf '%s' "$SOURCE_REPO" | tr -cd 'A-Za-z0-9._/-')"
+            SAFE_SHA="$(printf '%s' "$SOURCE_SHA" | tr -cd 'A-Fa-f0-9')"
+            if [ -n "$SAFE_REPO" ] && [ -n "$SAFE_SHA" ]; then
+              echo "source=Triggered by \`repository_dispatch\` from \`${SAFE_REPO}@${SAFE_SHA}\`." >> "$GITHUB_OUTPUT"
+            else
+              echo "source=Triggered by \`repository_dispatch\`." >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "Syncing from contract URL: $CONTRACT_URL"
+            node scripts/sync-contract.mjs --url "$CONTRACT_URL"
+            SAFE_URL="$(printf '%s' "$CONTRACT_URL" | tr -d '\r\n')"
+            echo "source=Synced from \`${SAFE_URL}\` via \`${EVENT_NAME}\`." >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Validate plugin manifests
         run: node scripts/validate.mjs
 
       - name: Open sync pull request
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
         with:
+          token: ${{ secrets.GATHER_PLUGIN_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
           commit-message: "chore: sync MCP contract metadata"
           branch: chore/sync-mcp-contract
           delete-branch: true
           title: "chore: sync MCP contract metadata"
           body: |
-            Automated sync from `${{ inputs.contract_url || 'https://gatherplan.app/api/mcp/contract' }}`.
+            ${{ steps.sync.outputs.source }}
 
             - Updated managed sections in `README.md` and `contract.snapshot.json`
             - Synced plugin manifest versions and endpoints
