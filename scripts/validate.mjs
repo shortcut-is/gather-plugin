@@ -9,22 +9,10 @@ const SUPPORTED_SCHEMA_MAJOR = 1;
 const FETCH_TIMEOUT_MS = 15_000;
 
 const REQUIRED_SKILLS = [
-  "skills/gather-resourcing/SKILL.md",
+  "skills/gather-capacity-planning/SKILL.md",
   "skills/gather-weekly-hygiene/SKILL.md",
+  "skills/gather-agentic-onboarding/SKILL.md",
 ];
-
-// Internal gated Pipeline MCP tools excluded from the public /api/mcp/contract.
-// Skills may reference these only when explicitly documented as internal gated tools.
-const INTERNAL_GATED_TOOLS = new Set([
-  "gather_list_leads",
-  "gather_get_lead",
-  "gather_get_pipeline_summary",
-  "gather_create_lead",
-  "gather_update_lead",
-  "gather_log_lead_activity",
-  "gather_convert_lead_to_project",
-  "gather_update_client_followup",
-]);
 
 const BANNED_STALE_KEYS = [
   { key: "weeklyCapacity", replacement: "weekly_capacity_hours" },
@@ -161,20 +149,33 @@ function extractManagedBlock(content, marker, filePath) {
   return content.slice(startIdx + beginTag.length, endIdx).trim();
 }
 
+function skillSlugFromPath(skillRel) {
+  return path.posix.basename(path.posix.dirname(skillRel));
+}
+
 function discoverSkillFiles() {
-  const found = new Set(REQUIRED_SKILLS);
+  const requiredSet = new Set(REQUIRED_SKILLS);
+  const discoveredOnDisk = [];
+  const invalidEntries = [];
   const skillsDir = path.join(ROOT, "skills");
   if (existsSync(skillsDir) && statSync(skillsDir).isDirectory()) {
     for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {
-      if (entry.isDirectory()) {
-        const relPath = path.posix.join("skills", entry.name, "SKILL.md");
-        if (existsSync(path.join(ROOT, relPath))) {
-          found.add(relPath);
-        }
+      if (!entry.isDirectory()) continue;
+      const relPath = path.posix.join("skills", entry.name, "SKILL.md");
+      if (existsSync(path.join(ROOT, relPath))) {
+        discoveredOnDisk.push(relPath);
+      } else {
+        invalidEntries.push(`skills/${entry.name}: skill directory is missing SKILL.md`);
       }
     }
   }
-  return [...found].sort();
+  const allFiles = [...new Set([...requiredSet, ...discoveredOnDisk])].sort();
+  return {
+    allFiles,
+    requiredSet,
+    discoveredOnDisk: discoveredOnDisk.sort(),
+    invalidEntries,
+  };
 }
 
 function validateContractMetadata(contract, source) {
@@ -343,7 +344,7 @@ function validateReadme(meta) {
   }
   if (!expectedScopeSet.has("leads:write")) {
     assert(
-      !/\bleads:write\b/.test(readme),
+      !/\bleads:write\b/i.test(readme),
       "README.md: must not advertise internal `leads:write` scope as public",
     );
   }
@@ -401,6 +402,14 @@ function validateReadme(meta) {
     );
   }
 
+  for (const skillRel of REQUIRED_SKILLS) {
+    const slug = skillSlugFromPath(skillRel);
+    assert(
+      readme.includes(`\`${slug}\``),
+      `README.md: missing required skill \`${slug}\``,
+    );
+  }
+
   for (const match of readme.matchAll(/\bgather_[a-z0-9_]+\b/g)) {
     const toolName = match[0];
     assert(
@@ -412,20 +421,52 @@ function validateReadme(meta) {
 
 function validateManifestDescriptions(meta, manifests) {
   const hasPublicPipelineGroup = meta.toolGroups.some((g) => g.id === "pipeline");
-  if (hasPublicPipelineGroup) return;
+  const expectedScopeSet = new Set(meta.scopeIds);
 
   for (const [file, text] of manifests) {
-    if (typeof text === "string") {
+    if (typeof text !== "string") continue;
+    for (const match of text.matchAll(/\bgather_[a-z0-9_]+\b/g)) {
+      const toolName = match[0];
+      assert(
+        meta.publicToolNames.has(toolName),
+        `${file}: unknown or non-public MCP tool "${toolName}"`,
+      );
+    }
+    if (!hasPublicPipelineGroup) {
       assert(
         !/\bpipeline\b/i.test(text),
         `${file}: description must not advertise internal Pipeline tools as public`,
+      );
+    }
+    if (!expectedScopeSet.has("leads:write")) {
+      assert(
+        !/\bleads:write\b/i.test(text),
+        `${file}: description must not advertise internal \`leads:write\` scope as public`,
       );
     }
   }
 }
 
 function validateSkills(meta) {
-  const skillFiles = discoverSkillFiles();
+  const { allFiles: skillFiles, requiredSet, discoveredOnDisk, invalidEntries } =
+    discoverSkillFiles();
+
+  for (const err of invalidEntries) {
+    errors.push(err);
+  }
+
+  for (const discovered of discoveredOnDisk) {
+    assert(
+      requiredSet.has(discovered),
+      `${discovered}: unlisted skill file (not in REQUIRED_SKILLS)`,
+    );
+  }
+
+  const hasPublicPipelineGroup = meta
+    ? meta.toolGroups.some((g) => g.id === "pipeline")
+    : false;
+  const expectedScopeSet = meta ? new Set(meta.scopeIds) : new Set();
+
   for (const skillRel of skillFiles) {
     const skillPath = path.join(ROOT, skillRel);
     if (!existsSync(skillPath)) {
@@ -436,32 +477,43 @@ function validateSkills(meta) {
     const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
     assert(Boolean(match), `${skillRel}: missing YAML frontmatter`);
     if (match) {
-      assert(/^name:\s*\S+/m.test(match[1]), `${skillRel}: frontmatter missing name`);
-      assert(/^description:\s*\S+/m.test(match[1]), `${skillRel}: frontmatter missing description`);
+      const nameMatch = match[1].match(/^name:[ \t]*(\S+)[ \t]*\r?$/m);
+      assert(Boolean(nameMatch), `${skillRel}: frontmatter missing name`);
+      if (nameMatch) {
+        const expectedSlug = skillSlugFromPath(skillRel);
+        assert(
+          nameMatch[1] === expectedSlug,
+          `${skillRel}: frontmatter name "${nameMatch[1]}" must match directory slug "${expectedSlug}"`,
+        );
+      }
+      assert(/^description:[ \t]*\S+/m.test(match[1]), `${skillRel}: frontmatter missing description`);
     }
 
     if (!meta) continue;
 
-    // Validate all gather_* tool identifiers against contract.tools + INTERNAL_GATED_TOOLS
+    // Validate all gather_* tool identifiers strictly against public contract tools
     const referencedTools = new Set(
       [...content.matchAll(/\bgather_[a-z0-9_]+\b/g)].map((m) => m[0]),
     );
-    let referencesInternalTool = false;
     for (const toolName of referencedTools) {
-      if (meta.publicToolNames.has(toolName)) continue;
-      if (INTERNAL_GATED_TOOLS.has(toolName)) {
-        referencesInternalTool = true;
-        continue;
+      if (!meta.publicToolNames.has(toolName)) {
+        errors.push(
+          `${skillRel}: unknown or non-public MCP tool "${toolName}" (not in public contract)`,
+        );
       }
-      errors.push(
-        `${skillRel}: unknown MCP tool "${toolName}" (not in public contract or INTERNAL_GATED_TOOLS)`,
+    }
+
+    if (!hasPublicPipelineGroup) {
+      assert(
+        !/\bpipeline\b/i.test(content),
+        `${skillRel}: must not reference internal Pipeline tools or workflows when no public pipeline tool group exists`,
       );
     }
 
-    if (referencesInternalTool) {
+    if (!expectedScopeSet.has("leads:write")) {
       assert(
-        /internal\s+gated/i.test(content),
-        `${skillRel}: references internal Pipeline tools without labeling them as "internal gated"`,
+        !/\bleads:write\b/i.test(content),
+        `${skillRel}: must not reference internal \`leads:write\` scope`,
       );
     }
 
@@ -533,8 +585,27 @@ async function main() {
   }
   if (codexCompat) {
     checkRelativeTarget("codex/plugin.json", codexCompat.logo);
-    for (const s of codexCompat.skills ?? []) {
+    const codexSkills = Array.isArray(codexCompat.skills) ? codexCompat.skills : [];
+    const seenCodexSkills = new Set();
+    const requiredSkillSet = new Set(REQUIRED_SKILLS);
+    for (const s of codexSkills) {
       checkRelativeTarget("codex/plugin.json", s);
+      if (typeof s === "string") {
+        if (seenCodexSkills.has(s)) {
+          errors.push(`codex/plugin.json: duplicate skill entry "${s}"`);
+        }
+        seenCodexSkills.add(s);
+        assert(
+          requiredSkillSet.has(s),
+          `codex/plugin.json: unlisted skill entry "${s}" (not in REQUIRED_SKILLS)`,
+        );
+      }
+    }
+    for (const reqSkill of REQUIRED_SKILLS) {
+      assert(
+        seenCodexSkills.has(reqSkill),
+        `codex/plugin.json: missing required skill "${reqSkill}"`,
+      );
     }
   }
   if (claudeMarketplace?.plugins?.[0]?.source) {
@@ -569,12 +640,20 @@ async function main() {
     validateReadme(meta);
     validateManifestDescriptions(meta, [
       ["plugin.json", agyManifest?.description],
+      ...(agyManifest?.suggestedPrompts ?? []).map((p, i) => [
+        `plugin.json (suggestedPrompts[${i}])`,
+        p,
+      ]),
       [".claude-plugin/plugin.json", claudeManifest?.description],
       [".claude-plugin/marketplace.json", claudeMarketplace?.description],
       [".claude-plugin/marketplace.json", claudeMarketplace?.plugins?.[0]?.description],
       [".codex-plugin/plugin.json", codexOfficial?.description],
       [".codex-plugin/plugin.json", codexOfficial?.interface?.shortDescription],
       [".codex-plugin/plugin.json", codexOfficial?.interface?.longDescription],
+      ...(codexOfficial?.interface?.defaultPrompt ?? []).map((p, i) => [
+        `.codex-plugin/plugin.json (defaultPrompt[${i}])`,
+        p,
+      ]),
       ["codex/plugin.json", codexCompat?.description],
     ]);
   }

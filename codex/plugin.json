@@ -13,7 +13,8 @@
     }
   },
   "skills": [
-    "skills/gather-resourcing/SKILL.md",
-    "skills/gather-weekly-hygiene/SKILL.md"
+    "skills/gather-capacity-planning/SKILL.md",
+    "skills/gather-weekly-hygiene/SKILL.md",
+    "skills/gather-agentic-onboarding/SKILL.md"
   ]
 }
