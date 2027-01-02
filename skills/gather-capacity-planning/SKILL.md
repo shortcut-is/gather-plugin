@@ -1,11 +1,11 @@
 ---
-name: gather-resourcing
-description: Studio resourcing, capacity forecasting, and safe Gather MCP write workflows (dry_run and idempotency_key).
+name: gather-capacity-planning
+description: Check creative team availability, weekly capacity, and project schedules, then preview and apply assignments safely with dry_run and idempotency_key via Gather MCP.
 ---
 
-# Gather Studio Resourcing Workflow
+# Gather Capacity Planning
 
-Use this playbook for staffing, capacity forecasting, and timeline adjustments in Gather.
+Use this workflow for studio capacity forecasting, staffing upcoming work, and timeline adjustments in Gather via MCP (`https://gatherplan.app/api/mcp`).
 
 ## 1. Establish Studio Pulse & Entities
 
@@ -25,7 +25,7 @@ Use this playbook for staffing, capacity forecasting, and timeline adjustments i
 ## 3. Execute Safe Writes (`dry_run` + `idempotency_key`)
 
 - Always call `dry_run: true` first on write and destructive tools (`gather_create_allocation`, `gather_update_allocation`, `gather_delete_allocation`, `gather_pause_project`, `gather_resume_project`, `gather_create_phase`, `gather_delete_phase`, `gather_create_project`, `gather_create_time_off`, `gather_delete_time_off`, `gather_create_custom_holiday`, `gather_delete_custom_holiday`).
-- Review any `overbooked` warnings (`>100%` weekly utilization) or schedule shifts with the user before re-running without `dry_run`.
+- Review any `overbooked` warnings (`>100%` weekly utilization) or schedule shifts with the user before re-running with `dry_run: false`.
 - Include a stable `idempotency_key` on retryable creation/state-shift mutations AND on all 4 destructive delete tools (`gather_delete_allocation`, `gather_delete_phase`, `gather_delete_time_off`, `gather_delete_custom_holiday`) so network retries within 24 hours safely replay the original result (`idempotent_replay: true`) without duplicating bookings/projects or failing on already-deleted records.
 - For placeholder staffing gaps before hiring, create allocations with `placeholder_role` and backfill once assigned (unassigned bookings appear under `unassigned_role` in `gather_get_schedule`).
 - Use `gather_pause_project` and `gather_resume_project` for real pauses so open allocations and phases shift across working days cleanly; Gather normalizes completed/closed projects to `ARCHIVED` (`ACTIVE`, `TENTATIVE`, `PAUSED`, `ARCHIVED`).

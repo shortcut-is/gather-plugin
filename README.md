@@ -9,7 +9,7 @@ Cross-platform plugin bundle connecting **Antigravity (AGY)**, **Claude Code**, 
 <!-- END:CONTRACT_FEATURES -->
 - **Native MCP Prompts**: `weekly-hygiene`, `capacity-check`, and `staff-project`.
 - **Interactive SEP-1865 MCP App (`ui://gather/schedule-preview.html`)**: Renders inline studio utilization cards and weekly schedule heatmaps in supporting hosts.
-- **On-Demand Skills & Self-Describing MCP Guardrails**: `gather-resourcing` and `gather-weekly-hygiene` (operational guardrails live in MCP `instructions`, typed tool schemas, and skills rather than always-on global rules).
+- **On-Demand Skills & Self-Describing MCP Guardrails**: `gather-capacity-planning`, `gather-weekly-hygiene`, and `gather-agentic-onboarding` (operational guardrails live in MCP `instructions`, typed tool schemas, and skills rather than always-on global rules).
 - **OAuth 2.1 + PKCE (`S256`) & Dynamic Client Registration**: Automatic browser sign-in with workspace studio selector and live Gather role permission enforcement (`VIEWER` read-only, `SCHEDULER` resourcing/projects, `ADMIN` full workspace administration including roles, people, capacity, and custom studio holidays).
 
 ---
