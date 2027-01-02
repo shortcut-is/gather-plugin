@@ -425,6 +425,13 @@ function validateManifestDescriptions(meta, manifests) {
 
   for (const [file, text] of manifests) {
     if (typeof text !== "string") continue;
+    for (const match of text.matchAll(/\bgather_[a-z0-9_]+\b/g)) {
+      const toolName = match[0];
+      assert(
+        meta.publicToolNames.has(toolName),
+        `${file}: unknown or non-public MCP tool "${toolName}"`,
+      );
+    }
     if (!hasPublicPipelineGroup) {
       assert(
         !/\bpipeline\b/i.test(text),
@@ -470,7 +477,7 @@ function validateSkills(meta) {
     const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
     assert(Boolean(match), `${skillRel}: missing YAML frontmatter`);
     if (match) {
-      const nameMatch = match[1].match(/^name:\s*(\S+)\s*$/m);
+      const nameMatch = match[1].match(/^name:[ \t]*(\S+)[ \t]*\r?$/m);
       assert(Boolean(nameMatch), `${skillRel}: frontmatter missing name`);
       if (nameMatch) {
         const expectedSlug = skillSlugFromPath(skillRel);
@@ -479,7 +486,7 @@ function validateSkills(meta) {
           `${skillRel}: frontmatter name "${nameMatch[1]}" must match directory slug "${expectedSlug}"`,
         );
       }
-      assert(/^description:\s*\S+/m.test(match[1]), `${skillRel}: frontmatter missing description`);
+      assert(/^description:[ \t]*\S+/m.test(match[1]), `${skillRel}: frontmatter missing description`);
     }
 
     if (!meta) continue;
@@ -633,12 +640,20 @@ async function main() {
     validateReadme(meta);
     validateManifestDescriptions(meta, [
       ["plugin.json", agyManifest?.description],
+      ...(agyManifest?.suggestedPrompts ?? []).map((p, i) => [
+        `plugin.json (suggestedPrompts[${i}])`,
+        p,
+      ]),
       [".claude-plugin/plugin.json", claudeManifest?.description],
       [".claude-plugin/marketplace.json", claudeMarketplace?.description],
       [".claude-plugin/marketplace.json", claudeMarketplace?.plugins?.[0]?.description],
       [".codex-plugin/plugin.json", codexOfficial?.description],
       [".codex-plugin/plugin.json", codexOfficial?.interface?.shortDescription],
       [".codex-plugin/plugin.json", codexOfficial?.interface?.longDescription],
+      ...(codexOfficial?.interface?.defaultPrompt ?? []).map((p, i) => [
+        `.codex-plugin/plugin.json (defaultPrompt[${i}])`,
+        p,
+      ]),
       ["codex/plugin.json", codexCompat?.description],
     ]);
   }
